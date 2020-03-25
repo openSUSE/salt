@@ -20,7 +20,6 @@ from distutils.command.build import build
 from distutils.command.clean import clean
 from distutils.command.install_lib import install_lib
 from distutils.errors import DistutilsArgError
-from distutils.version import LooseVersion  # pylint: disable=blacklisted-module
 
 from setuptools import setup
 from setuptools.command.bdist_egg import bdist_egg
@@ -647,14 +646,6 @@ class Install(install):
         install.finalize_options(self)
 
     def run(self):
-        if LooseVersion(setuptools.__version__) < LooseVersion("9.1"):
-            sys.stderr.write(
-                "\n\nInstalling Salt requires setuptools >= 9.1\n"
-                "Available setuptools version is {}\n\n".format(setuptools.__version__)
-            )
-            sys.stderr.flush()
-            sys.exit(1)
-
         # Let's set the running_salt_install attribute so we can add
         # _version.txt in the build command
         self.distribution.running_salt_install = True
