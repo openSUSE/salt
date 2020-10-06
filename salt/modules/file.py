@@ -245,7 +245,7 @@ def group_to_gid(group):
     try:
         if isinstance(group, int):
             return group
-        return grp.getgrnam(group).gr_gid
+        return grp.getgrnam(salt.utils.stringutils.to_str(group)).gr_gid
     except KeyError:
         return ""
 
@@ -336,7 +336,7 @@ def user_to_uid(user):
     try:
         if isinstance(user, int):
             return user
-        return pwd.getpwnam(user).pw_uid
+        return pwd.getpwnam(salt.utils.stringutils.to_str(user)).pw_uid
     except KeyError:
         return ""
 
@@ -5269,13 +5269,19 @@ def check_perms(
     is_dir = os.path.isdir(name)
     is_link = os.path.islink(name)
 
+    def __safe_to_str(s):
+        try:
+            return salt.utils.stringutils.to_str(s)
+        except:
+            return salt.utils.stringutils.to_str(str(s))
+
     # Check and make user/group/mode changes, then verify they were successful
     if user:
         if (
             salt.utils.platform.is_windows() and not user_to_uid(user) == cur["uid"]
         ) or (
             not salt.utils.platform.is_windows()
-            and not user == cur["user"]
+            and not __safe_to_str(user) == cur["user"]
             and not user == cur["uid"]
         ):
             perms["cuser"] = user
@@ -5285,7 +5291,7 @@ def check_perms(
             salt.utils.platform.is_windows() and not group_to_gid(group) == cur["gid"]
         ) or (
             not salt.utils.platform.is_windows()
-            and not group == cur["group"]
+            and not __safe_to_str(group) == cur["group"]
             and not group == cur["gid"]
         ):
             perms["cgroup"] = group
@@ -5330,7 +5336,7 @@ def check_perms(
             salt.utils.platform.is_windows() and not user_to_uid(user) == post["uid"]
         ) or (
             not salt.utils.platform.is_windows()
-            and not user == post["user"]
+            and not __safe_to_str(user) == post["user"]
             and not user == post["uid"]
         ):
             if __opts__["test"] is True:
@@ -5346,7 +5352,7 @@ def check_perms(
             salt.utils.platform.is_windows() and not group_to_gid(group) == post["gid"]
         ) or (
             not salt.utils.platform.is_windows()
-            and not group == post["group"]
+            and not __safe_to_str(group) == post["group"]
             and not group == post["gid"]
         ):
             if __opts__["test"] is True:
