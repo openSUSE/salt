@@ -1680,3 +1680,37 @@ def test_is_reachable_host_resolvable_returns_true():
         MagicMock(return_value=[(socket.AF_INET, 0, 0, "", ("127.0.0.1", 0))]),
     ):
         assert network.is_reachable_host("localhost") is True
+
+
+def test_is_fqdn():
+    """
+    Test is_fqdn function passes possible FQDN names.
+
+    :return: None
+    """
+    for fqdn in [
+        "host.domain.com",
+        "something.with.the.dots.still.ok",
+        "UPPERCASE.ALSO.SHOULD.WORK",
+        "MiXeD.CaSe.AcCePtAbLe",
+        "123.host.com",
+        "host123.com",
+        "some_underscore.com",
+        "host-here.com",
+    ]:
+        assert network.is_fqdn(fqdn)
+
+
+def test_is_not_fqdn():
+    """
+    Test is_fqdn function rejects FQDN names.
+
+    :return: None
+    """
+    for fqdn in [
+        "hostname",
+        "/some/path",
+        "$variable.here",
+        "verylonghostname.{}".format("domain" * 45),
+    ]:
+        assert not network.is_fqdn(fqdn)
