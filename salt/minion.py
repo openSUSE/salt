@@ -3817,6 +3817,7 @@ class Minion(MinionBase):
                     # the rebind, so they see the freshly compiled pillar.
                     # Proxy-scoped so a regular minion pays no extra rebuild.
                     self.module_refresh(force_refresh)
+                self.functions.pack["__pillar__"] = self.opts["pillar"]
             finally:
                 async_pillar.destroy()
         self.matchers_refresh()
