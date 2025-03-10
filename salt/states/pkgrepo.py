@@ -588,6 +588,23 @@ def managed(name, ppa=None, copr=None, aptkey=True, **kwargs):
             ret["comment"] = f"Package repo '{name}' already configured"
             return ret
 
+    if __grains__["os_family"] == "Debian":
+        if (
+            "uri" not in kwargs
+            and "uri" in sanitizedkwargs
+            and "uri" in pre
+            and pre["uri"] != sanitizedkwargs["uri"]
+        ):
+            kwargs["uri"] = sanitizedkwargs["uri"]
+        if (
+            "uris" not in kwargs
+            and "uris" in sanitizedkwargs
+            and "uris" in pre
+            and sanitizedkwargs["uris"]
+            and sanitizedkwargs["uris"][0] not in pre["uris"]
+        ):
+            kwargs["uris"] = sanitizedkwargs["uris"]
+
     if __opts__["test"]:
         ret["comment"] = (
             "Package repo '{}' would be configured. This may cause pkg "
