@@ -21,9 +21,9 @@ import salt.channel.server
 import salt.config
 import salt.crypt
 import salt.exceptions
-import salt.ext.tornado.concurrent
-import salt.ext.tornado.gen
-import salt.ext.tornado.ioloop
+import tornado.concurrent
+import tornado.gen
+import tornado.ioloop
 import salt.transport.zeromq
 import salt.utils.platform
 import salt.utils.process
@@ -368,14 +368,14 @@ def run_loop_in_thread(loop, evt):
     """
     loop.make_current()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def stopper():
-        yield salt.ext.tornado.gen.sleep(0.1)
+        yield tornado.gen.sleep(0.1)
         while True:
             if not evt.is_set():
                 loop.stop()
                 break
-            yield salt.ext.tornado.gen.sleep(0.3)
+            yield tornado.gen.sleep(0.3)
 
     loop.add_callback(evt.set)
     loop.add_callback(stopper)
@@ -407,7 +407,7 @@ class MockSaltMinionMaster:
         self.server_channel = salt.channel.server.ReqServerChannel.factory(master_opts)
         self.server_channel.pre_fork(self.process_manager)
 
-        self.io_loop = salt.ext.tornado.ioloop.IOLoop()
+        self.io_loop = tornado.ioloop.IOLoop()
         self.evt = threading.Event()
         self.server_channel.post_fork(self._handle_payload, io_loop=self.io_loop)
         self.server_thread = threading.Thread(
@@ -450,13 +450,13 @@ class MockSaltMinionMaster:
 
     # pylint: enable=W1701
     @classmethod
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def _handle_payload(cls, payload):
         """
         TODO: something besides echo
         """
         cls.mock._handle_payload_hook()
-        raise salt.ext.tornado.gen.Return((payload, {"fun": "send_clear"}))
+        raise tornado.gen.Return((payload, {"fun": "send_clear"}))
 
 
 @pytest.mark.parametrize("message", ["", [], ()])
@@ -486,7 +486,7 @@ def test_serverside_exception(temp_salt_minion, temp_salt_master):
     """
     with MockSaltMinionMaster(temp_salt_minion, temp_salt_master) as minion_master:
         with patch.object(minion_master.mock, "_handle_payload_hook") as _mock:
-            _mock.side_effect = salt.ext.tornado.gen.Return(({}, {"fun": "madeup-fun"}))
+            _mock.side_effect = tornado.gen.Return(({}, {"fun": "madeup-fun"}))
             ret = minion_master.channel.send({}, timeout=5, tries=1)
             assert ret == "Server-side exception handling payload"
 
@@ -509,7 +509,7 @@ def test_zeromq_async_pub_channel_publish_port(temp_salt_master):
         sign_pub_messages=False,
     )
     opts["master_uri"] = "tcp://{interface}:{publish_port}".format(**opts)
-    ioloop = salt.ext.tornado.ioloop.IOLoop()
+    ioloop = tornado.ioloop.IOLoop()
     transport = salt.transport.zeromq.PublishClient(opts, ioloop)
     with transport:
         patch_socket = MagicMock(return_value=True)
@@ -551,7 +551,7 @@ def test_zeromq_async_pub_channel_filtering_decode_message_no_match(
     )
     opts["master_uri"] = "tcp://{interface}:{publish_port}".format(**opts)
 
-    ioloop = salt.ext.tornado.ioloop.IOLoop()
+    ioloop = tornado.ioloop.IOLoop()
     channel = salt.transport.zeromq.PublishClient(opts, ioloop)
     try:
         with channel:
@@ -601,7 +601,7 @@ def test_zeromq_async_pub_channel_filtering_decode_message(
     )
     opts["master_uri"] = "tcp://{interface}:{publish_port}".format(**opts)
 
-    ioloop = salt.ext.tornado.ioloop.IOLoop()
+    ioloop = tornado.ioloop.IOLoop()
     channel = salt.transport.zeromq.PublishClient(opts, ioloop)
     with channel:
         with patch(
@@ -616,7 +616,7 @@ def test_zeromq_async_pub_channel_filtering_decode_message(
 def test_req_server_chan_encrypt_v2(
     pki_dir, encryption_algorithm, signing_algorithm, master_opts
 ):
-    loop = salt.ext.tornado.ioloop.IOLoop.current()
+    loop = tornado.ioloop.IOLoop.current()
     master_opts.update(
         {
             "worker_threads": 1,
@@ -665,7 +665,7 @@ def test_req_server_chan_encrypt_v2(
 
 
 def test_req_server_chan_encrypt_v1(pki_dir, encryption_algorithm, master_opts):
-    loop = salt.ext.tornado.ioloop.IOLoop.current()
+    loop = tornado.ioloop.IOLoop.current()
     master_opts.update(
         {
             "worker_threads": 1,
@@ -786,7 +786,7 @@ async def test_req_chan_decode_data_dict_entry_v2(minion_opts, master_opts, pki_
     transport = client.transport
     client.transport = MagicMock()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mocksend(msg, timeout=60, tries=3):
         client.transport.msg = msg
         load = client.auth.session_crypticle.loads(msg["load"])
@@ -799,7 +799,7 @@ async def test_req_chan_decode_data_dict_entry_v2(minion_opts, master_opts, pki_
             encryption_algorithm=minion_opts["encryption_algorithm"],
             signing_algorithm=minion_opts["signing_algorithm"],
         )
-        raise salt.ext.tornado.gen.Return(ret)
+        raise tornado.gen.Return(ret)
 
     client.transport.send = mocksend
 
@@ -878,10 +878,10 @@ async def test_req_chan_decode_data_dict_entry_v2_bad_nonce(
         signing_algorithm=minion_opts["signing_algorithm"],
     )
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mocksend(msg, timeout=60, tries=3):
         client.transport.msg = msg
-        raise salt.ext.tornado.gen.Return(ret)
+        raise tornado.gen.Return(ret)
 
     client.transport.send = mocksend
 
@@ -957,7 +957,7 @@ async def test_req_chan_decode_data_dict_entry_v2_bad_signature(
     transport = client.transport
     client.transport = MagicMock()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mocksend(msg, timeout=60, tries=3):
         client.transport.msg = msg
         load = client.auth.session_crypticle.loads(msg["load"])
@@ -981,12 +981,12 @@ async def test_req_chan_decode_data_dict_entry_v2_bad_signature(
         data["pillar"] = {"pillar1": "bar"}
         signed_msg["data"] = salt.payload.dumps(data)
         ret[dictkey] = pcrypt.dumps(signed_msg)
-        raise salt.ext.tornado.gen.Return(ret)
+        raise tornado.gen.Return(ret)
 
     client.transport.send = mocksend
 
     # Minion should try to authenticate on bad signature
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mockauthenticate():
         pass
 
@@ -1080,15 +1080,15 @@ async def test_req_chan_decode_data_dict_entry_string_response(
     transport = client.transport
     client.transport = MagicMock()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mockauthenticate():
         pass
 
     client.auth.authenticate = MagicMock(wraps=mockauthenticate)
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mocksend(msg, timeout=60, tries=3):
-        raise salt.ext.tornado.gen.Return(bad_response)
+        raise tornado.gen.Return(bad_response)
 
     client.transport.send = mocksend
 
@@ -1161,7 +1161,7 @@ async def test_req_chan_decode_data_dict_entry_v2_bad_key(
     transport = client.transport
     client.transport = MagicMock()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def mocksend(msg, timeout=60, tries=3):
         client.transport.msg = msg
         load = client.auth.session_crypticle.loads(msg["load"])
@@ -1188,7 +1188,7 @@ async def test_req_chan_decode_data_dict_entry_v2_bad_key(
         ret[dictkey] = pcrypt.dumps(signed_msg)
         key = salt.utils.stringutils.to_bytes(key)
         ret["key"] = pub.encrypt(key, minion_opts["encryption_algorithm"])
-        raise salt.ext.tornado.gen.Return(ret)
+        raise tornado.gen.Return(ret)
 
     client.transport.send = mocksend
 
@@ -1844,7 +1844,7 @@ async def test_client_send_recv_on_cancelled_error(minion_opts):
         # call .result() on the AsyncMock's coroutine.
         client._queue.put_nowait(
             (
-                salt.ext.tornado.concurrent.Future(),
+                tornado.concurrent.Future(),
                 salt.transport.zeromq._REQ_QUEUE_SHUTDOWN,
             )
         )
@@ -1869,7 +1869,7 @@ async def test_client_send_recv_no_double_set_exception_after_timeout(minion_opt
         minion_opts, "tcp://127.0.0.1:4506"
     )
 
-    future = salt.ext.tornado.concurrent.Future()
+    future = tornado.concurrent.Future()
     # Simulate _timeout_message having fired first: future is now done and
     # tornado has cleared its callback list to None.
     future.set_exception(salt.exceptions.SaltReqTimeoutError("Message timed out"))
@@ -1886,7 +1886,7 @@ async def test_client_send_recv_no_double_set_exception_after_timeout(minion_opt
         # original timeout exception survives untouched.
         client._queue.put_nowait(
             (
-                salt.ext.tornado.concurrent.Future(),
+                tornado.concurrent.Future(),
                 salt.transport.zeromq._REQ_QUEUE_SHUTDOWN,
             )
         )
@@ -1916,7 +1916,7 @@ async def test_client_send_recv_drops_abandoned_request(minion_opts):
         minion_opts, "tcp://127.0.0.1:4506"
     )
 
-    abandoned = salt.ext.tornado.concurrent.Future()
+    abandoned = tornado.concurrent.Future()
     # Exactly what _timeout_message does when the caller's timeout expires.
     client._timeout_message(abandoned)
     assert abandoned.done()
@@ -1932,7 +1932,7 @@ async def test_client_send_recv_drops_abandoned_request(minion_opts):
         # Sentinel stops the drain loop after the abandoned entry is handled.
         client._queue.put_nowait(
             (
-                salt.ext.tornado.concurrent.Future(),
+                tornado.concurrent.Future(),
                 salt.transport.zeromq._REQ_QUEUE_SHUTDOWN,
             )
         )
@@ -1976,7 +1976,7 @@ def test_async_req_message_client_graceful_close_idle(minion_opts):
     dedicated loop, pump one iteration so ``_send_recv`` is scheduled, then call
     ``close()`` while the loop is stopped so ``run_sync`` completes teardown.
     """
-    loop = salt.ext.tornado.ioloop.IOLoop()
+    loop = tornado.ioloop.IOLoop()
     loop.make_current()
     try:
         client = salt.transport.zeromq.AsyncReqMessageClient(
@@ -1984,9 +1984,9 @@ def test_async_req_message_client_graceful_close_idle(minion_opts):
         )
         client.connect()
 
-        @salt.ext.tornado.gen.coroutine
+        @tornado.gen.coroutine
         def pump():
-            yield salt.ext.tornado.gen.sleep(0)
+            yield tornado.gen.sleep(0)
 
         loop.run_sync(pump, timeout=5)
         assert getattr(loop, "_running", False) is False
@@ -2012,7 +2012,7 @@ def test_async_req_message_client_close_while_ioloop_running(minion_opts):
     ``AsyncReqChannel`` context where short-lived REQ clients are torn down on a
     live loop (#68637 follow-up).
     """
-    loop = salt.ext.tornado.ioloop.IOLoop()
+    loop = tornado.ioloop.IOLoop()
     errors = []
 
     def run_loop_thread():

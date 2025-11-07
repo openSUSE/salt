@@ -8,8 +8,10 @@ import sys
 import threading
 import warnings
 
-import salt.ext.tornado.concurrent
-import salt.ext.tornado.ioloop
+import tornado.concurrent
+import tornado.ioloop
+
+from salt import USE_VENDORED_TORNADO
 
 # ``asyncio`` is imported lazily inside ``SyncWrapper`` so importing this
 # module does not pull in the asyncio chain on legacy Python targets (e.g.
@@ -24,12 +26,24 @@ def current_ioloop(io_loop):
     """
     A context manager that will set the current ioloop to io_loop for the context
     """
-    orig_loop = salt.ext.tornado.ioloop.IOLoop.current()
-    io_loop.make_current()
+    try:
+        orig_loop = tornado.ioloop.IOLoop.current()
+    except RuntimeError:
+        orig_loop = None
+    if USE_VENDORED_TORNADO:
+        io_loop.make_current()
+    else:
+        asyncio.set_event_loop(io_loop.asyncio_loop)
     try:
         yield
     finally:
-        orig_loop.make_current()
+        if orig_loop:
+            if USE_VENDORED_TORNADO:
+                orig_loop.make_current()
+            else:
+                asyncio.set_event_loop(orig_loop.asyncio_loop)
+        else:
+            asyncio.set_event_loop(None)
 
 
 class SyncWrapper:
@@ -62,16 +76,13 @@ class SyncWrapper:
         # ``immutables``).  See issue #65702.
         import asyncio
 
-        self.io_loop = salt.ext.tornado.ioloop.IOLoop(make_current=False)
-        # Create a dedicated asyncio event loop and install it on the
-        # worker thread before running coroutines.  Without this,
-        # libraries that call ``asyncio.get_event_loop()`` (notably pyzmq's
-        # ``zmq.eventloop.future`` sockets used by master-initiated job
-        # publishes) raise ``RuntimeError: There is no current event loop``
-        # on Python 3.12+, because Py3.12 removed the implicit
-        # auto-creation of an event loop in non-main threads.
-        # See issue #65702.
-        self.asyncio_loop = asyncio.new_event_loop()
+        if USE_VENDORED_TORNADO:
+            self.io_loop = tornado.ioloop.IOLoop(make_current=False)
+        else:
+            self.asyncio_loop = asyncio.new_event_loop()
+            self.io_loop = tornado.ioloop.IOLoop(
+                asyncio_loop=self.asyncio_loop, make_current=False
+            )
         if args is None:
             args = []
         if kwargs is None:
@@ -123,15 +134,16 @@ class SyncWrapper:
                 log.exception("Exception encountered while running stop method")
         io_loop = self.io_loop
         io_loop.stop()
-        io_loop.close(all_fds=True)
-        # Close the asyncio loop created for this wrapper.  Suppress
-        # exceptions so close() remains best-effort even if the loop was
-        # never used or was already closed by a wrapped coroutine.
         try:
-            if not self.asyncio_loop.is_closed():
+            io_loop.close(all_fds=True)
+        except (KeyError, RuntimeError):
+            pass
+        try:
+            if hasattr(self, "asyncio_loop"):
                 self.asyncio_loop.close()
-        except Exception:  # pylint: disable=broad-except
+        except (KeyError, RuntimeError):
             log.debug("Exception while closing SyncWrapper asyncio loop", exc_info=True)
+
 
     def __getattr__(self, key):
         if key in self._async_methods:
@@ -140,6 +152,10 @@ class SyncWrapper:
 
     def _wrap(self, key):
         def wrap(*args, **kwargs):
+            if USE_VENDORED_TORNADO:
+                return self.io_loop.run_sync(
+                    lambda: getattr(self.obj, key)(*args, **kwargs)
+                )
             results = []
             thread = threading.Thread(
                 target=self._target,
@@ -175,9 +191,23 @@ class SyncWrapper:
             results.append(sys.exc_info())
 
     def __enter__(self):
+        if hasattr(self.obj, "__aenter__"):
+            ret = self._wrap("__aenter__")()
+            if ret == self.obj:
+                return self
+            else:
+                return ret
+        elif hasattr(self.obj, "__enter__"):
+            ret = self.obj.__enter__()
+            if ret == self.obj:
+                return self
+            else:
+                return ret
         return self
 
     def __exit__(self, exc_type, exc_val, tb):
+        if hasattr(self.obj, "__aexit__"):
+            self._wrap("__aexit__")(exc_type, exc_val, tb)
         self.close()
 
     # pylint: disable=W1701

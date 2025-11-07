@@ -15,7 +15,7 @@ import salt.utils.files
 import salt.utils.stringutils
 from salt.master import SMaster
 
-import salt.ext.tornado.gen
+import tornado.gen
 from tests.support.mock import MagicMock, patch
 
 @pytest.fixture
@@ -333,7 +333,7 @@ def test_handle_message_version_extraction(auth_master_opts):
     # The current code at salt/channel/server.py:139-145 shows:
     # version = payload.get("version", 0)
     # #if version < self.opts["minimum_auth_version"]:
-    # #    raise salt.ext.tornado.gen.Return("bad load")
+    # #    raise tornado.gen.Return("bad load")
 
     # REGRESSION TEST: Verify minimum_auth_version exists in opts
     # Currently this will FAIL because the option doesn't exist
@@ -364,7 +364,7 @@ def test__auth_cmd_stats_passing(auth_master_opts):
         time.sleep(0.03)
         return fake_ret
 
-    future = salt.ext.tornado.gen.Future()
+    future = tornado.gen.Future()
     future.set_result({})
 
     with patch.object(req_server_channel, "_auth", _auth_mock):

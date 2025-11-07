@@ -1,7 +1,7 @@
 from collections import defaultdict
+from tornado.concurrent import Future
 
 import salt.netapi.rest_tornado.saltnado as saltnado_app
-from salt.ext.tornado.concurrent import Future
 from tests.support.mock import MagicMock
 
 
