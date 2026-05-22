@@ -6496,6 +6496,7 @@ def append(
     ignore_whitespace=True,
     encoding=None,
     encoding_errors="strict",
+    show_changes=True,
 ):
     """
     Ensure that some text appears at the end of a file.
@@ -6608,6 +6609,12 @@ def append(
         list of available schemes.
 
         .. versionadded:: 3006.28
+
+    show_changes
+        .. versionadded:: 3008.0
+
+        Output a unified diff of the old file and the new file.
+        Set this option to  ``False`` to disable this.
 
     Multi-line example:
 
@@ -6750,6 +6757,8 @@ def append(
         if slines != nlines:
             if not __utils__["files.is_text"](name):
                 ret["changes"]["diff"] = "Replace binary file"
+            elif not show_changes:
+                ret["changes"]["diff"] = "<show_changes=False>"
             else:
                 # Changes happened, add them
                 ret["changes"]["diff"] = "\n".join(difflib.unified_diff(slines, nlines))
@@ -6774,6 +6783,8 @@ def append(
     if slines != nlines:
         if not __utils__["files.is_text"](name):
             ret["changes"]["diff"] = "Replace binary file"
+        elif not show_changes:
+            ret["changes"]["diff"] = "<show_changes=False>"
         else:
             # Changes happened, add them
             ret["changes"]["diff"] = "\n".join(difflib.unified_diff(slines, nlines))
@@ -6797,6 +6808,7 @@ def prepend(
     header=None,
     encoding=None,
     encoding_errors="strict",
+    show_changes=True,
 ):
     """
     Ensure that some text appears at the beginning of a file
@@ -6909,6 +6921,12 @@ def prepend(
         list of available schemes.
 
         .. versionadded:: 3006.28
+
+    show_changes
+        .. versionadded:: 3008.0
+
+        Output a unified diff of the old file and the new file.
+        Set this option to  ``False`` to disable this.
 
     Multi-line example:
 
@@ -7067,6 +7085,8 @@ def prepend(
         if slines != nlines:
             if not __utils__["files.is_text"](name):
                 ret["changes"]["diff"] = "Replace binary file"
+            elif not show_changes:
+                ret["changes"]["diff"] = "<show_changes=False>"
             else:
                 # Changes happened, add them
                 ret["changes"]["diff"] = "".join(difflib.unified_diff(slines, nlines))
@@ -7110,6 +7130,8 @@ def prepend(
     if slines != nlines:
         if not __utils__["files.is_text"](name):
             ret["changes"]["diff"] = "Replace binary file"
+        elif not show_changes:
+            ret["changes"]["diff"] = "<show_changes=False>"
         else:
             # Changes happened, add them
             ret["changes"]["diff"] = "".join(difflib.unified_diff(slines, nlines))
