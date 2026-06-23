@@ -39,9 +39,10 @@ import salt.utils.url
 import salt.utils.xmlutil as xml
 import salt.utils.yaml
 import salt.version
-from tornado.httpclient import HTTPClient
+from tornado.httpclient import AsyncHTTPClient
 from salt.template import compile_template
 from salt.utils.decorators.jinja import jinja_filter
+from salt.utils.asynchronous import SyncWrapper
 
 try:
     from ssl import CertificateError, match_hostname
@@ -651,23 +652,15 @@ def query(
         req_kwargs = salt.utils.data.decode(req_kwargs, to_str=True)
 
         try:
-            # < --- START do not merge these settings to other branches START ---> #
-            # 3006.x uses vendored salt.ext.tornado + a blocking HTTPClient.
-            # 3007.x+ uses system Tornado + SyncWrapper(AsyncHTTPClient), so
-            # the equivalent max_buffer_size fix must be applied there
-            # separately (see #69916). Tornado's IOStream defaults
-            # max_buffer_size to 100MiB independently of max_body_size; with
-            # a streaming_callback and no Content-Length response header,
-            # Tornado silently truncates the download at that limit instead
-            # of raising an error. Pass max_buffer_size alongside
-            # max_body_size so both track the http_max_body opt.
-            download_client = (
-                HTTPClient(max_body_size=max_body, max_buffer_size=max_body)
-                if supports_max_body_size
-                else HTTPClient(max_buffer_size=max_body)
+            download_client_kwargs = (
+                {"max_body_size": max_body} if supports_max_body_size else {}
             )
-            # < --- END do not merge these settings to other branches END ---> #
-            result = download_client.fetch(url_full, **req_kwargs)
+            with SyncWrapper(
+                AsyncHTTPClient,
+                kwargs=download_client_kwargs,
+                async_methods=["fetch"],
+            ) as download_client:
+                result = download_client.fetch(url_full, **req_kwargs)
         except tornado.httpclient.HTTPError as exc:
             ret["status"] = exc.code
             ret["error"] = str(exc)
