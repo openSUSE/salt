@@ -111,7 +111,7 @@ def test_minion_load_grains_default(minion_opts):
         ),
     ],
 )
-def test_send_req_fires_completion_event(event, minion_opts):
+def test_send_req_fires_completion_event(event, minion_opts, io_loop):
     req_id = uuid.uuid4()
     event_enter = MagicMock()
     event_enter.send.side_effect = event[1]
@@ -135,7 +135,7 @@ def test_send_req_fires_completion_event(event, minion_opts):
             # to True and if it *did* evaluate to true the test would fail
             # because you Mock isn't a co-routine.
             if "async" in event[0]:
-                rtn = minion._send_req_async(load, timeout).result()
+                rtn = io_loop.run_sync(lambda: minion._send_req_async(load, timeout))
             else:
                 rtn = minion._send_req_sync(load, timeout)
 
