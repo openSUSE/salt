@@ -479,19 +479,34 @@ def metaproxy(opts, loaded_base_name=None):
     )
 
 
-def matchers(opts, loaded_base_name=None):
+def matchers(opts, loaded_base_name=None, context=None, pillar=None):
     """
     Return the matcher services plugins
 
     :param dict opts: The Salt options dictionary
     :param str loaded_base_name: The imported modules namespace when imported
                                  by the salt loader.
+    :param dict context: The Salt context dictionary
+    :param dict pillar: The Salt pillar dictionary
     """
+    if context is None:
+        context = {}
+
+    pack = {
+        "__salt__": {},
+        "__runners__": {},
+        "__grains__": opts.get("grains", {}),
+        "__context__": context,
+    }
+    if pillar is not None:
+        pack["__pillar__"] = pillar
+
     return LazyLoader(
         _module_dirs(opts, "matchers"),
         opts,
         tag="matchers",
         loaded_base_name=loaded_base_name,
+        pack=pack,
     )
 
 
@@ -988,6 +1003,7 @@ def render(
     proxy=None,
     context=None,
     file_client=None,
+    pillar=None,
     loaded_base_name=None,
 ):
     """
@@ -1011,6 +1027,8 @@ def render(
         "__context__": context,
         "__file_client__": file_client,
     }
+    if pillar is not None:
+        pack["__pillar__"] = pillar
 
     if states:
         pack["__states__"] = states
