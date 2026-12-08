@@ -541,7 +541,9 @@ class TCPClientKeepAlive(tornado.tcpclient.TCPClient):
         stream = tornado.iostream.IOStream(
             sock, max_buffer_size=max_buffer_size
         )
-        return stream.connect(addr)
+        if tornado.version_info < (5,):
+            return stream.connect(addr)
+        return stream, stream.connect(addr)
 
 
 # TODO consolidate with IPCClient
