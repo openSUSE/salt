@@ -2,6 +2,7 @@
 Zeromq transport classes
 """
 
+import asyncio
 import datetime
 import errno
 import hashlib
@@ -816,7 +817,11 @@ class AsyncReqMessageClient:
         # Tornado upgrade breaks this, re-check this branch and the RuntimeError
         # "already running" fallback below.
         try:
-            if not getattr(self.io_loop, "_running", False):
+            io_loop_running = getattr(self.io_loop, "_running", None)
+            if io_loop_running is None:
+                # Tornado >= 5 wraps an asyncio loop and has no ``_running``
+                io_loop_running = self.io_loop.asyncio_loop.is_running()
+            if not io_loop_running:
                 self.io_loop.run_sync(run_shutdown, timeout=30)
                 finalize()
                 return None
@@ -854,7 +859,14 @@ class AsyncReqMessageClient:
             return None
 
         ioloop_thread = getattr(self.io_loop, "_thread_ident", None)
-        same_thread = ioloop_thread == threading.get_ident()
+        if ioloop_thread is not None:
+            same_thread = ioloop_thread == threading.get_ident()
+        else:
+            # Tornado >= 5 wraps an asyncio loop and has no ``_thread_ident``
+            try:
+                same_thread = asyncio.get_running_loop() is self.io_loop.asyncio_loop
+            except RuntimeError:  # no running loop in this thread
+                same_thread = False
         cross_thread_evt = None if same_thread else threading.Event()
 
         def on_done(future):

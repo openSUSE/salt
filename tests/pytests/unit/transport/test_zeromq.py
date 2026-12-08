@@ -1955,7 +1955,10 @@ def test_async_req_message_client_close_while_ioloop_running(minion_opts):
         def work():
             try:
                 client.connect()
-                assert getattr(loop, "_running", False) is True
+                running = getattr(loop, "_running", None)
+                if running is None:
+                    running = loop.asyncio_loop.is_running()
+                assert running is True
                 client.close()
             except Exception as exc:  # pylint: disable=broad-except
                 errors.append(exc)
@@ -2348,5 +2351,5 @@ def test_req_server_auth_garbage_enc_algo(pki_dir, minion_opts, master_opts, cap
         server.close()
         try:
             server.event.destroy()
-        except ValueError:
+        except (ValueError, KeyError):
             pass
