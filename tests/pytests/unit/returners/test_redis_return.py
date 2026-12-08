@@ -9,6 +9,8 @@ or cluster (`StrictRedisCluster`) clients. Operators who set
 lost all returner data.
 """
 
+import sys
+
 import pytest
 
 import salt.config
@@ -519,12 +521,13 @@ def test_virtual_aliases_register_redis_return_name(tmp_path):
     opts = salt.config.DEFAULT_MASTER_OPTS.copy()
     opts["extension_modules"] = str(tmp_path)
     opts["cachedir"] = str(tmp_path)
-    minion_mods = salt.loader.minion_mods(opts)
-    returners = salt.loader.returners(opts, minion_mods)
-    # Both names must resolve to the same set of functions
-    assert "redis.prep_jid" in returners
-    assert "redis_return.prep_jid" in returners
-    assert "redis.save_load" in returners
-    assert "redis_return.save_load" in returners
-    assert "redis.returner" in returners
-    assert "redis_return.returner" in returners
+    with patch.dict(sys.modules, {"redis": MagicMock(name="redis_module")}):
+        minion_mods = salt.loader.minion_mods(opts)
+        returners = salt.loader.returners(opts, minion_mods)
+        # Both names must resolve to the same set of functions
+        assert "redis.prep_jid" in returners
+        assert "redis_return.prep_jid" in returners
+        assert "redis.save_load" in returners
+        assert "redis_return.save_load" in returners
+        assert "redis.returner" in returners
+        assert "redis_return.returner" in returners
