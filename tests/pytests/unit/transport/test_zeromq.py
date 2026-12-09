@@ -1533,7 +1533,7 @@ async def test_req_server_garbage_request(io_loop):
         request_server.stream = stream
 
         try:
-            await request_server.handle_message(stream, badbyts)
+            await request_server.handle_message(stream, [badbyts])
         except Exception as exc:  # pylint: disable=broad-except
             pytest.fail("Exception was raised {}".format(exc))
 
