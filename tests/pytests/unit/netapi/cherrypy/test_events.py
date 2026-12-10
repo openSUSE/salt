@@ -1,5 +1,3 @@
-import time
-
 import pytest
 
 import salt.netapi.rest_cherrypy.app as cherrypy_app
@@ -26,19 +24,13 @@ def configure_loader_modules():
 
 def test__is_valid_token():
     with patch("salt.netapi.rest_cherrypy.app.cherrypy", MockCherryPy()):
-        with patch("salt.auth.Resolver", MockResolver):
-            events = cherrypy_app.Events()
-            with patch.object(
-                events.resolver, "get_token", return_value={"expire": time.time() + 60}
-            ):
-                assert events._is_valid_token("ABCDEF")
+        events = cherrypy_app.Events()
+        with patch("salt.netapi.check_events_access", return_value=True):
+            assert events._is_valid_token("ABCDEF")
 
 
 def test__is_valid_token_expired():
     with patch("salt.netapi.rest_cherrypy.app.cherrypy", MockCherryPy()):
-        with patch("salt.auth.Resolver", MockResolver):
-            events = cherrypy_app.Events()
-            with patch.object(
-                events.resolver, "get_token", return_value={"expire": time.time() - 60}
-            ):
-                assert not events._is_valid_token("ABCDEF")
+        events = cherrypy_app.Events()
+        with patch("salt.netapi.check_events_access", return_value=False):
+            assert not events._is_valid_token("ABCDEF")

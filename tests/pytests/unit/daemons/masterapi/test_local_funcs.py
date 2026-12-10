@@ -510,3 +510,88 @@ def test_publish_user_authorization_error(local_funcs):
         "salt.utils.minions.CkMinions.auth_check", MagicMock(return_value=False)
     ):
         assert mock_ret == local_funcs.publish(load)
+
+
+# ---------------------------------------------------------------------------
+# Tests for runner_check positional-arg fix (CVE-2026-47806)
+# ---------------------------------------------------------------------------
+
+
+def test_runner_check_receives_positional_args(local_funcs):
+    """runner_check must be called with both 'arg' and 'kwarg' keys."""
+    captured = {}
+
+    def fake_check_authentication(load, auth_type, key=None):
+        return {"username": "testuser", "auth_list": ["@runners"]}
+
+    def fake_runner_check(auth_list, fun, args):
+        captured["args"] = args
+        return True
+
+    load = {
+        "eauth": "auto",
+        "username": "testuser",
+        "password": "testpass",
+        "fun": "test.ping",
+        "arg": ["positional_value"],
+        "kwarg": {"key": "value"},
+    }
+
+    with patch.object(
+        local_funcs.loadauth,
+        "check_authentication",
+        side_effect=fake_check_authentication,
+    ), patch.object(
+        local_funcs.ckminions, "runner_check", side_effect=fake_runner_check
+    ), patch(
+        "salt.runner.RunnerClient.asynchronous", return_value={"jid": "1234"}
+    ):
+        local_funcs.runner(load)
+
+    assert "arg" in captured["args"], "runner_check must receive 'arg' key"
+    assert "kwarg" in captured["args"], "runner_check must receive 'kwarg' key"
+    assert captured["args"]["arg"] == ["positional_value"]
+    assert captured["args"]["kwarg"] == {"key": "value"}
+
+
+def test_wheel_check_receives_positional_args(local_funcs):
+    """wheel_check must be called with both 'arg' and 'kwarg' keys."""
+    captured = {}
+
+    def fake_check_authentication(load, auth_type, key=None, show_username=False):
+        return {"username": "testuser", "auth_list": ["@wheel"]}
+
+    def fake_wheel_check(auth_list, fun, args):
+        captured["args"] = args
+        return True
+
+    load = {
+        "eauth": "auto",
+        "username": "testuser",
+        "password": "testpass",
+        "fun": "key.list_all",
+        "arg": ["positional_value"],
+        "kwarg": {},
+    }
+
+    with patch.object(
+        local_funcs.loadauth,
+        "check_authentication",
+        side_effect=fake_check_authentication,
+    ), patch.object(
+        local_funcs.ckminions, "wheel_check", side_effect=fake_wheel_check
+    ), patch(
+        "salt.wheel.WheelClient"
+    ) as mock_wheel_cls, patch(
+        "salt.utils.jid.gen_jid", return_value="20260101000000000000"
+    ), patch.object(
+        local_funcs.event, "fire_event"
+    ):
+        mock_wheel_cls.return_value.__enter__.return_value.call_func.return_value = {
+            "return": {},
+            "success": True,
+        }
+        local_funcs.wheel(load)
+
+    assert "arg" in captured["args"], "wheel_check must receive 'arg' key"
+    assert captured["args"]["arg"] == ["positional_value"]
