@@ -25,7 +25,12 @@ def _check_systemctl():
         if not salt.utils.platform.is_linux():
             _check_systemctl.memo = False
         else:
-            proc = subprocess.run(["timedatectl"], capture_output=True, check=False)
+            proc = subprocess.run(
+                ["timedatectl"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
             _check_systemctl.memo = b"No such file or directory" in proc.stderr
     return _check_systemctl.memo
 

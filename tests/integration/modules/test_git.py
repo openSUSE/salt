@@ -38,7 +38,7 @@ def _git_version():
         stdout=subprocess.PIPE,
         check=False,
         shell=False,
-        text=True,
+        universal_newlines=True,
     )
     # On macOS, the git version is displayed in a different format
     #  git version 2.21.1 (Apple Git-122.3)
