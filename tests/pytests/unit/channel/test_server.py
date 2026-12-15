@@ -166,6 +166,8 @@ def auth_minion_opts(pki_dir, auth_master_opts):
         "id": "test-minion",
         "__role": "minion",
         "keysize": 4096,
+        "encryption_algorithm": "OAEP-SHA1",
+        "signing_algorithm": "PKCS1v15-SHA1",
     }
 
 
