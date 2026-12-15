@@ -852,7 +852,9 @@ def get_source_sum(
             )
             if not hash_fn:
                 raise CommandExecutionError(
-                    "Source hash file {} not found".format(source_hash)
+                    "Source hash file {} not found".format(
+                        salt.utils.url.redact_http_basic_auth(source_hash)
+                    )
                 )
         elif proto != "":
             # Some unsupported protocol (e.g. foo://) is being used.
