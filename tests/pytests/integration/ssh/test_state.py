@@ -1,5 +1,6 @@
 import pathlib
 import shutil
+import sys
 import threading
 import time
 
@@ -13,7 +14,7 @@ pytestmark = [
     pytest.mark.skipif(
         "venv-salt-minion" in sys.executable,
         reason="Skipping for Salt Bundle (tests are not compatible)",
-    )
+    ),
 ]
 
 SSH_SLS = "ssh_state_tests"
