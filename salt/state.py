@@ -19,6 +19,7 @@ import importlib
 import inspect
 import logging
 import os
+import pickle
 import random
 import re
 import site
@@ -2221,6 +2222,82 @@ class State:
         with salt.utils.files.fopen(tfile, "wb+") as fp_:
             fp_.write(msgpack_serialize(ret))
 
+    def _is_safe_to_pickle(self, obj):
+        """
+        Check if an object is safe to pickle without executing malicious code.
+
+        This function validates objects before calling pickle.dumps() to prevent
+        exploitation via __reduce__, __getstate__, or __setstate__ methods.
+
+        Returns True if the object is safe to pickle, False otherwise.
+        """
+        # Whitelist of safe builtin types that are always safe to pickle
+        SAFE_TYPES = (
+            type(None),
+            bool,
+            int,
+            float,
+            str,
+            bytes,
+            bytearray,
+            list,
+            tuple,
+            dict,
+            set,
+            frozenset,
+        )
+
+        # Check if it's a safe builtin type
+        obj_type = type(obj)
+        if obj_type in SAFE_TYPES:
+            # For container types, recursively check contents
+            if isinstance(obj, (list, tuple)):
+                return all(self._is_safe_to_pickle(item) for item in obj)
+            elif isinstance(obj, dict):
+                return all(
+                    self._is_safe_to_pickle(k) and self._is_safe_to_pickle(v)
+                    for k, v in obj.items()
+                )
+            elif isinstance(obj, (set, frozenset)):
+                return all(self._is_safe_to_pickle(item) for item in obj)
+            return True
+
+        # Check for dangerous dunder methods that could execute code
+        # These methods are called during pickling/unpickling
+        DANGEROUS_METHODS = (
+            "__reduce__",
+            "__reduce_ex__",
+            "__getstate__",
+            "__setstate__",
+        )
+
+        # Check if the object's class defines any dangerous methods
+        # We check the class __dict__ directly to avoid calling __getattribute__
+        for method in DANGEROUS_METHODS:
+            # Check in the object's class and all parent classes
+            for cls in obj_type.__mro__:
+                if method in cls.__dict__:
+                    # If it's from a trusted builtin module, it's safe
+                    module = cls.__module__
+                    if module and (
+                        module == "builtins"
+                        or module.startswith("_")
+                        or module.startswith("salt.")
+                    ):
+                        continue
+                    # Found a custom implementation of a dangerous method
+                    log.warning(
+                        "Refusing to pickle object of type %s with custom %s method. "
+                        "This may be a security risk.",
+                        obj_type.__name__,
+                        method,
+                    )
+                    return False
+
+        # Conservatively return False for unknown types
+        # Better to skip pickling than to execute malicious code
+        return False
+
     def call_parallel(self, cdata, low):
         """
         Call the state defined in the given cdata in parallel
@@ -2244,7 +2321,34 @@ class State:
             args=(instance, self._init_kwargs, name, cdata, low),
             name="ParallelState({})".format(name),
         )
-        proc.start()
+        try:
+            proc.start()
+        except TypeError as err:
+            # Some modules use the context to cache unpicklable objects like
+            # database connections or loader instances.
+            # Ensure we don't crash because of that on spawning platforms.
+            if "cannot pickle" not in str(err):
+                raise
+            clean_context = {}
+            for var, val in (self._init_kwargs["context"] or {}).items():
+                # Use safe validation instead of pickle.dumps() to prevent
+                # exploitation via __reduce__/__getstate__ methods (CVE-2026-59384)
+                if self._is_safe_to_pickle(val):
+                    try:
+                        pickle.dumps(val)
+                    except TypeError:
+                        # Even if validation passed, actual pickling might fail
+                        pass
+                    else:
+                        clean_context[var] = val
+            init_kwargs = self._init_kwargs.copy()
+            init_kwargs["context"] = clean_context
+            proc = salt.utils.process.Process(
+                target=self._call_parallel_target,
+                args=(instance, init_kwargs, name, cdata, low),
+                name="ParallelState({})".format(name),
+            )
+            proc.start()
         ret = {
             "name": name,
             "result": None,
