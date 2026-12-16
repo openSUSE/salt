@@ -1,7 +1,22 @@
 import os
 
+import pytest
+
+from salt._logging.impl import set_logging_options_dict
 from salt.cli.call import SaltCall
 from tests.support.mock import MagicMock, patch
+
+
+@pytest.fixture(autouse=True)
+def restore_logging_options():
+    """
+    SaltCall.run() freezes the process-global logging options dictionary.
+    Restore it afterwards, otherwise later tests which set the logging
+    options (e.g. tests/pytests/unit/utils/parsers/test_log_parsers.py)
+    fail with "The logging options have been frozen".
+    """
+    with patch.object(set_logging_options_dict, "__options_dict__", None, create=True):
+        yield
 
 
 def test_passing_cachedir_to_extension_modules(temp_salt_minion):
