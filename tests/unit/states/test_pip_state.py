@@ -391,6 +391,13 @@ class PipStateTest(TestCase, SaltReturnAssertsMixin, LoaderModuleMockMixin):
 
 
 class PipStateUtilsTest(TestCase):
+    def setUp(self):
+        # purge_pip() deletes the module-level ``pip`` global of
+        # salt.states.pip_state, which would break every test running later
+        # in the same process. Restore it after each test.
+        if "pip" in vars(pip_state):
+            self.addCleanup(setattr, pip_state, "pip", pip_state.pip)
+
     def test_has_internal_exceptions_mod_function(self):
         assert pip_state.pip_has_internal_exceptions_mod("10.0")
         assert pip_state.pip_has_internal_exceptions_mod("18.1")
