@@ -334,7 +334,7 @@ class PillarTestCase(TestCase):
         """
         opts = {
             "optimization_order": [0, 1, 2],
-            "renderer": "yaml",
+            "renderer": "yaml_jinja",
             "renderer_blacklist": [],
             "renderer_whitelist": [],
             "state_top": "",
@@ -343,6 +343,7 @@ class PillarTestCase(TestCase):
             "saltenv": "base",
             "file_roots": [],
             "ext_pillar_first": True,
+            "pillar_safe_render_error": False,
         }
         grains = {
             "os": "Ubuntu",
@@ -360,7 +361,14 @@ class PillarTestCase(TestCase):
             )
             fc_mock = MockFileclient(
                 cache_file=sls_files["top"]["dest"],
-                list_states=["top", "ssh", "ssh.minion", "generic", "generic.minion"],
+                list_states=[
+                    "top",
+                    "ssh",
+                    "ssh.minion",
+                    "generic",
+                    "generic.minion",
+                    "rendr_condition",
+                ],
                 get_state=sls_files,
             )
             with patch.object(
@@ -375,7 +383,10 @@ class PillarTestCase(TestCase):
                 ),
             ):
                 pillar = salt.pillar.Pillar(opts, grains, "mocked-minion", "base")
-                self.assertEqual(pillar.compile_pillar()["generic"]["key1"], "value1")
+                compiled_pillar = pillar.compile_pillar()
+                self.assertNotIn("_errors", compiled_pillar)
+                self.assertEqual(compiled_pillar["generic"]["key1"], "value1")
+                self.assertIs(compiled_pillar["after_ext"], True)
         finally:
             shutil.rmtree(tempdir, ignore_errors=True)
 
@@ -618,6 +629,8 @@ base:
   'phase:alpha':
     - match: pillar
     - generic
+  '*':
+    - rendr_condition
 """
         top_file.write(salt.utils.stringutils.to_bytes(s))
         top_file.flush()
@@ -629,9 +642,19 @@ generic:
 """
         )
         generic_file.flush()
+        rendr_condition_file = tempfile.NamedTemporaryFile(dir=tempdir, delete=False)
+        rendr_condition_file.write(
+            b"""
+{%- if pillar.get("phase") == "alpha" %}
+after_ext: True
+{%- endif %}
+"""
+        )
+        rendr_condition_file.flush()
         return {
             "top": {"path": "", "dest": top_file.name},
             "generic": {"path": "", "dest": generic_file.name},
+            "rendr_condition": {"path": "", "dest": rendr_condition_file.name},
         }
 
     def _setup_test_topfile_sls(self, tempdir, nodegroup_order, glob_order):

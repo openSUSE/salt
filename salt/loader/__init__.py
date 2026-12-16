@@ -925,7 +925,13 @@ def ssh_wrapper(opts, functions=None, context=None, loaded_base_name=None):
 
 
 def render(
-    opts, functions, states=None, proxy=None, context=None, loaded_base_name=None
+    opts,
+    functions,
+    states=None,
+    proxy=None,
+    context=None,
+    pillar=None,
+    loaded_base_name=None,
 ):
     """
     Returns the render modules
@@ -947,6 +953,8 @@ def render(
         "__grains__": opts.get("grains", {}),
         "__context__": context,
     }
+    if pillar is not None:
+        pack["__pillar__"] = pillar
 
     if states:
         pack["__states__"] = states

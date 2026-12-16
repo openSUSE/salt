@@ -1264,7 +1264,11 @@ class Pillar:
             if self.opts.get("ext_pillar_first", False):
                 pillar, errors = self.ext_pillar(self.pillar_override)
                 self.pillar_data.update(pillar)
-                self.rend = salt.loader.render(self.opts, self.functions)
+                self.rend = salt.loader.render(
+                    self.opts,
+                    self.functions,
+                    pillar=self.pillar_data,
+                )
                 matches = self.top_matches(top, reload=True)
                 pillar, errors = self.render_pillar(matches, errors=errors)
                 pillar = merge(
