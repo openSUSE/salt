@@ -216,3 +216,40 @@ def test_virtualname_collision_surfaces_all_reasons(tmp_path):
     msg = loader.missing_fun_string("x509.expires")
     assert "Superseded, using x509_v2" in msg
     assert "Could not load cryptography" in msg
+
+
+@pytest.mark.parametrize(
+    "optimization_order,only_opt1_mapped,both_opt",
+    [
+        ([0], False, ""),
+        ([1, 0], True, ".opt-1"),
+    ],
+)
+def test_optimization_order_filters_bytecode_files(
+    tmp_path, optimization_order, only_opt1_mapped, both_opt
+):
+    """
+    Bytecode files whose optimization level is not listed in
+    ``optimization_order`` are skipped instead of raising ValueError.
+
+    Only the file names matter to the loader at this stage, so empty files
+    are enough; no real bytecode has to be compiled.
+    """
+    tag = "cpython-{}{}".format(*sys.version_info[:2])
+    pycache = tmp_path / "__pycache__"
+    pycache.mkdir()
+    for name in (
+        f"only_opt1.{tag}.opt-1.pyc",
+        f"both.{tag}.pyc",
+        f"both.{tag}.opt-1.pyc",
+    ):
+        (pycache / name).touch()
+
+    opts = {"optimization_order": optimization_order}
+    loader = salt.loader.lazy.LazyLoader([str(tmp_path)], opts)
+
+    assert ("only_opt1" in loader.file_mapping) is only_opt1_mapped
+    # The level listed first in optimization_order wins
+    path, ext, _ = loader.file_mapping["both"]
+    assert ext == ".pyc"
+    assert path.endswith(f"both.{tag}{both_opt}.pyc")
