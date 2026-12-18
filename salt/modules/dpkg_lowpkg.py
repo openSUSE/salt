@@ -247,9 +247,10 @@ def _get_pkg_build_time(name):
     if os.path.exists(changelog_dir):
         for fname in os.listdir(changelog_dir):
             try:
-                iso_time = salt.utils.timeutil.utcfromtimestamp(
-                    int(os.path.getmtime(os.path.join(changelog_dir, fname)))
-                ).isoformat() + "Z"
+                iso_time_t = int(os.path.getmtime(os.path.join(changelog_dir, fname)))
+                iso_time = (
+                    salt.utils.timeutil.utcfromtimestamp(iso_time_t).isoformat() + "Z"
+                )
                 break
             except OSError:
                 pass
@@ -261,9 +262,11 @@ def _get_pkg_build_time(name):
         ).splitlines():
             if "changelog" in pkg_f_path.lower() and os.path.exists(pkg_f_path):
                 try:
-                    iso_time = salt.utils.timeutil.utcfromtimestamp(
-                        int(os.path.getmtime(pkg_f_path))
-                    ).isoformat() + "Z"
+                    iso_time_t = int(os.path.getmtime(pkg_f_path))
+                    iso_time = (
+                        salt.utils.timeutil.utcfromtimestamp(iso_time_t).isoformat()
+                        + "Z"
+                    )
                     break
                 except OSError:
                     pass

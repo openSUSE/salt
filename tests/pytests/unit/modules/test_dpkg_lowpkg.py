@@ -544,3 +544,32 @@ def test_get_pkg_license():
 
         assert license_read_mock.calls[0].args[0] == "/usr/share/doc/bash/copyright"
         assert license_read_mock.calls[0].kwargs["errors"] == "ignore"
+
+
+def test_get_pkg_build_time_returns_unix_ticks():
+    """
+    _get_pkg_build_time must return the build time both as ISO string and
+    as Unix ticks; pkg.info_installed exposes the latter as build_date_time_t.
+    """
+    # Changelog found in /usr/share/doc/<pkg>
+    with patch("os.path.exists", MagicMock(return_value=True)), patch(
+        "os.listdir", MagicMock(return_value=["changelog.Debian.gz"])
+    ), patch("os.path.getmtime", MagicMock(return_value=1560199259.5)):
+        assert dpkg._get_pkg_build_time("bash") == (
+            "2019-06-10T20:40:59Z",
+            1560199259,
+        )
+
+    # Fallback: changelog found via dpkg-query -L
+    with patch(
+        "os.path.exists", MagicMock(side_effect=lambda path: path.endswith(".gz"))
+    ), patch.dict(
+        dpkg.__salt__,
+        {"cmd.run": MagicMock(return_value="/usr/share/doc/foo/changelog.gz")},
+    ), patch(
+        "os.path.getmtime", MagicMock(return_value=1560199259)
+    ):
+        assert dpkg._get_pkg_build_time("bash") == (
+            "2019-06-10T20:40:59Z",
+            1560199259,
+        )
