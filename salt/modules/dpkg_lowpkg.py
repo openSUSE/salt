@@ -340,23 +340,19 @@ def _get_pkg_info(*packages, **kwargs):
                 # format in UTC. Empty/non-integer values (older dpkg, packages
                 # without that field) are skipped.
                 try:
+                    install_date_t = int(value)
                     value = (
                         datetime.datetime.fromtimestamp(
-                            int(value), tz=datetime.timezone.utc
+                            install_date_t, tz=datetime.timezone.utc
                         )
                         .isoformat()
                         .replace("+00:00", "Z")
                     )
+                    pkg_data["install_date_time_t"] = install_date_t  # Unix ticks
                 except ValueError:
                     value = None
             if value:
                 pkg_data[key] = value
-        install_date, install_date_t = _get_pkg_install_time(
-            pkg_data.get("package"), pkg_data.get("arch")
-        )
-        if install_date:
-            pkg_data["install_date"] = install_date
-            pkg_data["install_date_time_t"] = install_date_t  # Unix ticks
         build_date, build_date_t = _get_pkg_build_time(pkg_data.get("package"))
         if build_date:
             pkg_data["build_date"] = build_date
@@ -384,35 +380,6 @@ def _get_pkg_license(pkg):
                     licenses.add(line.split(":", 1)[1].strip())
 
     return ", ".join(sorted(licenses))
-
-
-def _get_pkg_install_time(pkg, arch):
-    """
-    Return package install time, based on the /var/lib/dpkg/info/<package>.list
-
-    :return:
-    """
-    iso_time = iso_time_t = None
-    loc_root = "/var/lib/dpkg/info"
-    if pkg is not None:
-        locations = []
-        if arch is not None and arch != "all":
-            locations.append(os.path.join(loc_root, "{}:{}.list".format(pkg, arch)))
-
-        locations.append(os.path.join(loc_root, "{}.list".format(pkg)))
-        for location in locations:
-            try:
-                iso_time = salt.utils.timeutil.utcfromtimestamp(
-                    int(os.path.getmtime(location))
-                ).isoformat() + "Z"
-                break
-            except OSError:
-                pass
-
-        if iso_time is None:
-            log.debug('Unable to get package installation time for package "%s".', pkg)
-
-    return iso_time, iso_time_t
 
 
 def _get_pkg_ds_avail():

@@ -353,6 +353,7 @@ def test_info():
                 ),
                 "homepage": "http://tiswww.case.edu/php/chet/bash/bashtop.html",
                 "install_date": "2019-06-10T20:40:59Z",
+                "install_date_time_t": 1560199259,
                 "maintainer": (
                     "Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>"
                 ),
@@ -482,6 +483,7 @@ def test_info_handles_missing_install_date():
         result = dpkg.info("bash")
 
     assert "install_date" not in result["bash"]
+    assert "install_date_time_t" not in result["bash"]
     assert result["bash"]["package"] == "bash"
 
 
