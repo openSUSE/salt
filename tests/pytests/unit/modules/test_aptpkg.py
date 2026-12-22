@@ -203,6 +203,7 @@ class MockSourceEntry:
         self.comps = []
         self.architectures = []
         self.signedby = ""
+        self.trusted = None
 
     def mysplit(self, line):
         return line.split()
@@ -1187,6 +1188,10 @@ def test_mod_repo_enabled(tmp_path):
     """
     Checks if a repo is enabled or disabled depending on the passed kwargs.
     """
+    source_type = "deb"
+    source_uri = "http://cdn-aws.deb.debian.org/debian/"
+    source_line = "deb http://cdn-aws.deb.debian.org/debian/ stretch main\n"
+    mock_source = MockSourceEntry(source_uri, source_type, source_line, False)
     file = str(tmp_path / "repo.list")
     with patch.dict(
         aptpkg.__salt__,
@@ -1198,9 +1203,14 @@ def test_mod_repo_enabled(tmp_path):
             ) as data_is_true:
                 with patch("salt.modules.aptpkg.SourcesList", MagicMock(), create=True):
                     with patch(
-                        "salt.modules.aptpkg.SourceEntry", MagicMock(), create=True
+                        "salt.modules.aptpkg.SourceEntry",
+                        MagicMock(return_value=mock_source),
+                        create=True,
                     ):
-                        with patch("pathlib.Path", MagicMock()):
+                        with patch("pathlib.Path", MagicMock()), patch(
+                            "salt.utils.path.which",
+                            MagicMock(return_value="/usr/bin/apt-key"),
+                        ):
                             repo = aptpkg.mod_repo("foo", file=file, enabled=False)
                             data_is_true.assert_called_with(False)
                             # with disabled=True; should call salt.utils.data.is_true True
