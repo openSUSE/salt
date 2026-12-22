@@ -87,6 +87,7 @@ class AsyncReqChannel:
         "_crypted_transfer",
         "_uncrypted_transfer",
         "send",
+        "connect",
         "close_async",
     ]
     close_methods = [
@@ -356,6 +357,10 @@ class AsyncReqChannel:
         raise tornado.gen.Return(ret)
 
     @tornado.gen.coroutine
+    def connect(self):
+        yield self.transport.connect()
+
+    @tornado.gen.coroutine
     def send(self, load, tries=None, timeout=None, raw=False):
         """
         Send a request, return a future which will complete when we send the message
@@ -379,7 +384,7 @@ class AsyncReqChannel:
                     ret = yield self._crypted_transfer(load, timeout=timeout, raw=raw)
                 break
             except Exception as exc:  # pylint: disable=broad-except
-                log.error("Failed to send msg %r", exc)
+                log.trace("Failed to send msg %r", exc)
                 if _try >= tries:
                     raise
                 else:
