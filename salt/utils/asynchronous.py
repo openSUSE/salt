@@ -158,7 +158,8 @@ class SyncWrapper:
                     log.error("No sync method %s on object %r", method, self.obj)
                     continue
             try:
-                method()
+                with current_ioloop(self.io_loop):
+                    method()
             except AttributeError:
                 log.error("No async method %s on object %r", method, self.obj)
             except Exception as exc:  # pylint: disable=broad-except
@@ -238,7 +239,6 @@ class SyncWrapper:
                 self.asyncio_loop.close()
         except (KeyError, RuntimeError):
             log.debug("Exception while closing SyncWrapper asyncio loop", exc_info=True)
-
 
     def __getattr__(self, key):
         if key in self._async_methods:
