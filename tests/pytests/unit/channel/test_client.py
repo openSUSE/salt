@@ -1,4 +1,7 @@
 import pytest
+import tornado.concurrent
+import tornado.gen
+import tornado.ioloop
 
 import salt.channel.client
 import salt.exceptions
@@ -62,10 +65,10 @@ class _StubTransport:
         self._replies = list(replies)
         self.sent = []
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def send(self, payload, timeout=None):  # pylint: disable=unused-argument
         self.sent.append(payload)
-        raise salt.ext.tornado.gen.Return(self._replies.pop(0))
+        raise tornado.gen.Return(self._replies.pop(0))
 
 
 class _StubAuth:
@@ -80,13 +83,13 @@ class _StubAuth:
     def gen_token(self, clear_tok):  # pragma: no cover - unused
         return b""
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def authenticate(self):  # pragma: no cover - unused
-        raise salt.ext.tornado.gen.Return(None)
+        raise tornado.gen.Return(None)
 
 
 def _make_channel(minion_opts, tmp_path, transport, auth):
-    import salt.ext.tornado.ioloop
+    import tornado.ioloop
 
     minion_opts["pki_dir"] = str(tmp_path)
     minion_opts["id"] = "minion"
@@ -104,8 +107,8 @@ def test_do_transfer_reauth_mid_flight_uses_same_crypticle(minion_opts, tmp_path
     receive path of ``_do_transfer``, the fixed code must still decrypt
     with the crypticle that produced the outbound nonce.
     """
-    import salt.ext.tornado.gen
-    import salt.ext.tornado.ioloop
+    import tornado.gen
+    import tornado.ioloop
 
     old_key = salt.crypt.Crypticle.generate_key_string()
     new_key = salt.crypt.Crypticle.generate_key_string()
@@ -118,7 +121,7 @@ def test_do_transfer_reauth_mid_flight_uses_same_crypticle(minion_opts, tmp_path
     nonce_holder = {}
 
     class _CapturingTransport(_StubTransport):
-        @salt.ext.tornado.gen.coroutine
+        @tornado.gen.coroutine
         def send(self, payload, timeout=None):
             self.sent.append(payload)
             # Extract the actual nonce the channel used by decrypting the
@@ -131,7 +134,7 @@ def test_do_transfer_reauth_mid_flight_uses_same_crypticle(minion_opts, tmp_path
             decrypted = master_old.loads(enc_load)
             nonce_holder["nonce"] = decrypted["nonce"]
             reply = master_old.dumps({"result": "ok"}, nonce=decrypted["nonce"])
-            raise salt.ext.tornado.gen.Return(reply)
+            raise tornado.gen.Return(reply)
 
     minion_old = salt.crypt.Crypticle(minion_opts, old_key)
     minion_new = salt.crypt.Crypticle(minion_opts, new_key)
@@ -140,9 +143,9 @@ def test_do_transfer_reauth_mid_flight_uses_same_crypticle(minion_opts, tmp_path
 
     channel = _make_channel(minion_opts, tmp_path, transport, auth)
 
-    io_loop = salt.ext.tornado.ioloop.IOLoop()
+    io_loop = tornado.ioloop.IOLoop()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def _drive():
         # Simulate a concurrent re-auth: swap in a *new* session_crypticle
         # after the send path pinned the reference but before the reply
@@ -151,16 +154,16 @@ def test_do_transfer_reauth_mid_flight_uses_same_crypticle(minion_opts, tmp_path
         # would use the new one and raise AuthenticationError (HMAC).
         original_transport_send = transport.send
 
-        @salt.ext.tornado.gen.coroutine
+        @tornado.gen.coroutine
         def _rotate_and_send(payload, timeout=None):
             reply = yield original_transport_send(payload, timeout=timeout)
             # Rotate the auth mid-flight.
             auth.session_crypticle = minion_new
-            raise salt.ext.tornado.gen.Return(reply)
+            raise tornado.gen.Return(reply)
 
         transport.send = _rotate_and_send
         result = yield channel._crypted_transfer({"cmd": "test"}, timeout=1)
-        raise salt.ext.tornado.gen.Return(result)
+        raise tornado.gen.Return(result)
 
     try:
         result = io_loop.run_sync(_drive)
@@ -178,22 +181,23 @@ def test_do_transfer_serialized_by_lock(minion_opts, tmp_path):
     call's send does not begin until the first call's reply has been
     decrypted.
     """
-    import salt.ext.tornado.gen
-    import salt.ext.tornado.ioloop
+    import tornado.gen
+    import tornado.ioloop
 
     key = salt.crypt.Crypticle.generate_key_string()
     master = salt.crypt.Crypticle(minion_opts, key)
     minion = salt.crypt.Crypticle(minion_opts, key)
 
     events = []
-    gate = salt.ext.tornado.concurrent.Future()
+    # The future must be created inside the running loop (see _drive)
+    gate = []
 
     class _OrderingTransport(_StubTransport):
         def __init__(self):
             super().__init__([])
             self.call = 0
 
-        @salt.ext.tornado.gen.coroutine
+        @tornado.gen.coroutine
         def send(self, payload, timeout=None):
             self.call += 1
             events.append(f"send-start-{self.call}")
@@ -209,32 +213,33 @@ def test_do_transfer_serialized_by_lock(minion_opts, tmp_path):
                 # (would-be race) -- with the lock, the second send
                 # cannot begin, so this future is completed by the test
                 # driver after a small delay via io_loop.call_later.
-                yield gate
+                yield gate[0]
             events.append(f"send-end-{self.call}")
-            raise salt.ext.tornado.gen.Return(reply)
+            raise tornado.gen.Return(reply)
 
     auth = _StubAuth(minion_opts, minion)
     transport = _OrderingTransport()
     channel = _make_channel(minion_opts, tmp_path, transport, auth)
 
-    io_loop = salt.ext.tornado.ioloop.IOLoop()
+    io_loop = tornado.ioloop.IOLoop()
 
-    @salt.ext.tornado.gen.coroutine
+    @tornado.gen.coroutine
     def _drive():
         # Fire both transfers "concurrently".  Under the lock, transfer2
         # must wait for transfer1 to fully finish (including decrypt)
         # before its send even begins.
+        gate.append(tornado.concurrent.Future())
         fut1 = channel._crypted_transfer({"cmd": "one"}, timeout=5)
         fut2 = channel._crypted_transfer({"cmd": "two"}, timeout=5)
 
         def _release():
-            if not gate.done():
-                gate.set_result(None)
+            if not gate[0].done():
+                gate[0].set_result(None)
 
         io_loop.call_later(0.05, _release)
         r1 = yield fut1
         r2 = yield fut2
-        raise salt.ext.tornado.gen.Return((r1, r2))
+        raise tornado.gen.Return((r1, r2))
 
     try:
         r1, r2 = io_loop.run_sync(_drive)
