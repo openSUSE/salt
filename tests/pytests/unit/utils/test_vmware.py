@@ -9,16 +9,10 @@ import pytest
 import salt.utils.vmware
 from tests.support.mock import MagicMock, patch
 
-try:
-    from pyVmomi import vim  # pylint: disable=no-name-in-module
-
-    HAS_PYVMOMI = True
-except ImportError:
-    HAS_PYVMOMI = False
-
-pytestmark = [
-    pytest.mark.skipif(not HAS_PYVMOMI, reason="The 'pyvmomi' library is missing"),
-]
+# ``vim`` is used at import time (parametrize below), so skip the whole module
+# when pyvmomi is missing instead of using a skipif marker.
+pyVmomi = pytest.importorskip("pyVmomi", reason="The 'pyvmomi' library is missing")
+vim = pyVmomi.vim
 
 
 @pytest.fixture
