@@ -412,6 +412,11 @@ def test_pub_async_default_timeout(master_opts):
                 "salt.channel.client.AsyncReqChannel.factory"
             ) as mock_channel_factory:
                 import tornado.gen
+                import tornado.ioloop
+
+                # tornado >= 5 Futures need a current event loop, and earlier
+                # tests may leave this thread without one: make sure it exists
+                tornado.ioloop.IOLoop.current()
 
                 mock_channel = MagicMock()
                 mock_channel.__enter__ = MagicMock(return_value=mock_channel)
@@ -459,6 +464,11 @@ def test_pub_async_explicit_timeout(master_opts):
                 "salt.channel.client.AsyncReqChannel.factory"
             ) as mock_channel_factory:
                 import tornado.gen
+                import tornado.ioloop
+
+                # tornado >= 5 Futures need a current event loop, and earlier
+                # tests may leave this thread without one: make sure it exists
+                tornado.ioloop.IOLoop.current()
 
                 mock_channel = MagicMock()
                 mock_channel.__enter__ = MagicMock(return_value=mock_channel)

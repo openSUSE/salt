@@ -189,7 +189,9 @@ def test_do_transfer_serialized_by_lock(minion_opts, tmp_path):
     minion = salt.crypt.Crypticle(minion_opts, key)
 
     events = []
-    gate = tornado.concurrent.Future()
+    # tornado >= 5 Futures are bound to the running asyncio loop, so the gate
+    # is created inside _drive() (running in io_loop), not here.
+    gate = None
 
     class _OrderingTransport(_StubTransport):
         def __init__(self):
@@ -224,6 +226,8 @@ def test_do_transfer_serialized_by_lock(minion_opts, tmp_path):
 
     @tornado.gen.coroutine
     def _drive():
+        nonlocal gate
+        gate = tornado.concurrent.Future()
         # Fire both transfers "concurrently".  Under the lock, transfer2
         # must wait for transfer1 to fully finish (including decrypt)
         # before its send even begins.

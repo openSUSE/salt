@@ -552,7 +552,9 @@ class TCPClientKeepAlive(tornado.tcpclient.TCPClient):
         stream = tornado.iostream.IOStream(
             sock, max_buffer_size=max_buffer_size
         )
-        return stream.connect(addr)
+        # tornado >= 5 expects a (stream, connect_future) tuple here; the
+        # vendored copy (tornado 4.5 based) expected only the future.
+        return stream, stream.connect(addr)
 
 
 # TODO consolidate with IPCClient
