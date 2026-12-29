@@ -41,7 +41,8 @@ def test_install_sources_verifies_gpg_signature():
     parse_targets = MagicMock(return_value=(["/tmp/good.rpm", "/tmp/bad.rpm"], "file"))
     checksum = MagicMock(return_value={"/tmp/good.rpm": True, "/tmp/bad.rpm": False})
     zypper_mock = MagicMock()
-    zypper_mock.return_value.call = MagicMock(return_value="")
+    zypper_call = MagicMock(return_value="")
+    zypper_mock.return_value.allow_vendor_change.return_value.call = zypper_call
     with patch.object(zypper, "list_pkgs", MagicMock(return_value={})), patch(
         "salt.modules.zypperpkg.__zypper__", zypper_mock
     ), patch.dict(
@@ -55,7 +56,7 @@ def test_install_sources_verifies_gpg_signature():
             zypper.install(sources=[{"good": "/tmp/good.rpm"}, {"bad": "/tmp/bad.rpm"}])
 
         checksum.assert_called_once_with("/tmp/good.rpm", "/tmp/bad.rpm", root=None)
-        installed_cmd = zypper_mock.return_value.call.call_args[0]
+        installed_cmd = zypper_call.call_args[0]
         assert "/tmp/good.rpm" in installed_cmd
         assert "/tmp/bad.rpm" not in installed_cmd
 
@@ -68,7 +69,8 @@ def test_install_sources_skip_verify_bypasses_gpg_check():
     parse_targets = MagicMock(return_value=(["/tmp/good.rpm", "/tmp/bad.rpm"], "file"))
     checksum = MagicMock()
     zypper_mock = MagicMock()
-    zypper_mock.return_value.call = MagicMock(return_value="")
+    zypper_call = MagicMock(return_value="")
+    zypper_mock.return_value.allow_vendor_change.return_value.call = zypper_call
     with patch.object(zypper, "list_pkgs", MagicMock(return_value={})), patch(
         "salt.modules.zypperpkg.__zypper__", zypper_mock
     ), patch.dict(
@@ -84,7 +86,7 @@ def test_install_sources_skip_verify_bypasses_gpg_check():
         )
 
         checksum.assert_not_called()
-        installed_cmd = zypper_mock.return_value.call.call_args[0]
+        installed_cmd = zypper_call.call_args[0]
         assert "/tmp/good.rpm" in installed_cmd
         assert "/tmp/bad.rpm" in installed_cmd
 
