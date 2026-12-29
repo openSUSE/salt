@@ -394,6 +394,13 @@ class PipStateUtilsTest(TestCase):
         assert not pip_state.pip_has_exceptions_mod("0.1")
         assert not pip_state.pip_has_exceptions_mod("10.0")
 
+    def setUp(self):
+        # purge_pip() removes ``pip`` from the pip_state module globals, which
+        # breaks every later test using salt.states.pip_state: restore it.
+        pip_mod = vars(pip_state).get("pip")
+        if pip_mod is not None:
+            self.addCleanup(vars(pip_state).__setitem__, "pip", pip_mod)
+
     def test_pip_purge_method_with_pip(self):
         mock_modules = sys.modules.copy()
         mock_modules.pop("pip", None)
