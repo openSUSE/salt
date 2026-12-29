@@ -9,8 +9,9 @@ from xml.etree import ElementTree
 
 import pytest
 
-from tests.conftest import FIPS_TESTRUN
+import salt.version
 from salt.utils.versions import Version
+from tests.conftest import FIPS_TESTRUN
 from tests.support.virt import SaltVirtMinionContainerFactory
 
 docker = pytest.importorskip("docker")
